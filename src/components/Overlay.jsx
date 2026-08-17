@@ -1,3 +1,5 @@
+import DifficultySelect from './DifficultySelect';
+
 const COPY = {
   idle: {
     title: 'the pantry awaits',
@@ -14,7 +16,16 @@ const COPY = {
   },
 };
 
-export default function Overlay({ phase, score, total, onStart }) {
+export default function Overlay({
+  phase,
+  score,
+  total,
+  onStart,
+  difficulty,
+  onChangeDifficulty,
+  username,
+  onChangeUsername,
+}) {
   if (phase === 'playing') return null;
 
   const copy = COPY[phase] ?? COPY.idle;
@@ -29,6 +40,18 @@ export default function Overlay({ phase, score, total, onStart }) {
     <div className="overlay show">
       <h2>{copy.title}</h2>
       <p>{sub}</p>
+
+      <input
+        className="name-input"
+        type="text"
+        maxLength={16}
+        placeholder="your name"
+        value={username}
+        onChange={(e) => onChangeUsername(e.target.value)}
+      />
+
+      <DifficultySelect difficulty={difficulty} onChange={onChangeDifficulty} />
+
       <button className="btn" onClick={onStart}>
         {copy.btn}
       </button>

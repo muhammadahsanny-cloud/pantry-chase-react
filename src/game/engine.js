@@ -86,6 +86,7 @@ export function makeEntity(r, c, speed) {
     fromAngle: 0,
     toAngle: 0,
     speed,
+    lastDecisionKey: null,
   };
 }
 
@@ -124,6 +125,22 @@ export function updateEntity(walls, e, dt) {
     canMoveTo(walls, e.cell.r + e.pendingDir.dy, e.cell.c + e.pendingDir.dx)
   ) {
     e.pos = { x: center.x, y: center.y };
+
+    const isReversal =
+      (e.dir.dx !== 0 || e.dir.dy !== 0) &&
+      e.dir.dx === -e.pendingDir.dx &&
+      e.dir.dy === -e.pendingDir.dy;
+
+    if (isReversal) {
+      // A straight flip-around has no "corner" to arc through, so animating
+      // it via the turn lerp made entities spin a full loop in place. Snap
+      // it instead.
+      e.dir = { dx: e.pendingDir.dx, dy: e.pendingDir.dy };
+      e.angle = angleOfDir(e.dir);
+      e.cell = posToCell(e.pos);
+      return;
+    }
+
     e.turning = true;
     e.turnT = 0;
     e.fromAngle = e.dir.dx === 0 && e.dir.dy === 0 ? angleOfDir(e.pendingDir) : angleOfDir(e.dir);
@@ -146,17 +163,54 @@ export function updateEntity(walls, e, dt) {
   }
 }
 
-export function decideCatDir(walls, cat, mouse) {
-  if (Math.random() < 0.15) {
+// Since the cat can never out-speed the mouse (see catSpeedMult in
+// constants.js), "efficient" chasing on hard comes from aiming ahead of the
+// mouse's current heading instead of tailing its exact cell - projecting a
+// few cells along its direction so the cat can cut corners and intercept.
+function predictMouseCell(walls, mouse, lookahead) {
+  const { dx, dy } = mouse.dir;
+  if (!lookahead || (dx === 0 && dy === 0)) return mouse.cell;
+  let { r, c } = mouse.cell;
+  for (let i = 0; i < lookahead; i++) {
+    const nr = r + dy;
+    const nc = c + dx;
+    if (!canMoveTo(walls, nr, nc)) break;
+    r = nr;
+    c = nc;
+  }
+  return { r, c };
+}
+
+export function decideCatDir(walls, cat, mouse, randomness = 0.12, lookahead = 0) {
+  if (Math.random() < randomness) {
     const opts = neighbors(walls, cat.cell.r, cat.cell.c);
-    if (opts.length) {
-      const n = opts[Math.floor(Math.random() * opts.length)];
+    // Prefer options that don't immediately backtrack, so a "wander" roll
+    // doesn't just make the cat reverse into the cell it came from.
+    const forward = opts.filter((n) => !(n.dc === -cat.dir.dx && n.dr === -cat.dir.dy));
+    const pool = forward.length ? forward : opts;
+    if (pool.length) {
+      const n = pool[Math.floor(Math.random() * pool.length)];
       return { dx: n.dc, dy: n.dr };
     }
   }
-  const next = bfsNextStep(walls, cat.cell, mouse.cell);
+  const target = predictMouseCell(walls, mouse, lookahead);
+  const next = bfsNextStep(walls, cat.cell, target) ?? bfsNextStep(walls, cat.cell, mouse.cell);
   if (next) return { dx: next.c - cat.cell.c, dy: next.r - cat.cell.r };
   return cat.dir;
+}
+
+// Re-evaluating decideCatDir every animation frame (60fps) gave a ~12-30%
+// chance of a "wander" roll many times per cell, so the cat kept overriding
+// its own path and looked like it was jittering/spinning for no reason.
+// Only make a new decision once per cell, right as the cat passes its center.
+export function updateCatDecision(walls, cat, mouse, randomness, lookahead = 0) {
+  const center = cellCenter(cat.cell.r, cat.cell.c);
+  const distToCenter = Math.hypot(cat.pos.x - center.x, cat.pos.y - center.y);
+  const key = cat.cell.r + ',' + cat.cell.c;
+  if (!cat.turning && distToCenter <= 3 && cat.lastDecisionKey !== key) {
+    cat.lastDecisionKey = key;
+    cat.pendingDir = decideCatDir(walls, cat, mouse, randomness, lookahead);
+  }
 }
 
 export function entitiesCollided(mouse, cat) {

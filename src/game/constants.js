@@ -16,6 +16,22 @@ export const COLORS = {
 };
 
 export const MOUSE_SPEED = 0.115;
-export const CAT_SPEED = 0.095;
 export const MOUSE_START = { r: 13, c: 1 };
 export const CAT_START = { r: 1, c: 15 };
+
+// The cat's speed is always a fraction of MOUSE_SPEED (catSpeedMult maxes
+// out at 1.0 on hard) so it can never simply outrun the mouse - difficulty
+// instead comes from randomness (how often it abandons the optimal chase
+// to wander) and lookahead (how many cells ahead of the mouse's current
+// heading it aims, so it can cut corners instead of just tailing it).
+export const DIFFICULTIES = {
+  easy: { key: 'easy', label: 'Easy', catSpeedMult: 0.78, randomness: 0.32, lookahead: 0 },
+  medium: { key: 'medium', label: 'Medium', catSpeedMult: 0.9, randomness: 0.14, lookahead: 1 },
+  hard: { key: 'hard', label: 'Hard', catSpeedMult: 1.0, randomness: 0.02, lookahead: 3 },
+};
+export const DEFAULT_DIFFICULTY = 'medium';
+
+export const SPEED_MIN = 0.5;
+export const SPEED_MAX = 2;
+export const SPEED_STEP = 0.1;
+export const DEFAULT_SPEED = 1;

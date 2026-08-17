@@ -3,18 +3,35 @@ import { buildWalls, buildDots, countDots } from '../game/maze';
 import {
   makeEntity,
   updateEntity,
-  decideCatDir,
+  updateCatDecision,
   entitiesCollided,
   dirForKey,
 } from '../game/engine';
 import { drawScene } from '../game/render';
-import { MOUSE_SPEED, CAT_SPEED, MOUSE_START, CAT_START } from '../game/constants';
+import {
+  MOUSE_SPEED,
+  MOUSE_START,
+  CAT_START,
+  DIFFICULTIES,
+  DEFAULT_DIFFICULTY,
+  DEFAULT_SPEED,
+} from '../game/constants';
+import {
+  loadUsername,
+  saveUsername,
+  loadLeaderboard,
+  addLeaderboardEntry,
+} from '../game/leaderboard';
 
 export function usePantryChase(canvasRef) {
   const [phase, setPhase] = useState('idle'); // idle | playing | won | lost
   const [score, setScore] = useState(0);
   const [total, setTotal] = useState(0);
   const [best, setBest] = useState(0);
+  const [difficulty, setDifficulty] = useState(DEFAULT_DIFFICULTY);
+  const [speed, setSpeed] = useState(DEFAULT_SPEED);
+  const [username, setUsername] = useState(() => loadUsername());
+  const [leaderboard, setLeaderboard] = useState(() => loadLeaderboard());
 
   const stateRef = useRef(null);
   const rafRef = useRef(null);
@@ -22,6 +39,10 @@ export function usePantryChase(canvasRef) {
   const scoreRef = useRef(0);
   const totalRef = useRef(0);
   const runningRef = useRef(false);
+  const speedRef = useRef(DEFAULT_SPEED);
+  const difficultyRef = useRef(DEFAULT_DIFFICULTY);
+  const usernameRef = useRef(username);
+  const elapsedRef = useRef(0);
 
   const draw = useCallback(() => {
     const ctx = canvasRef.current?.getContext('2d');
@@ -31,14 +52,16 @@ export function usePantryChase(canvasRef) {
   const resetGame = useCallback(() => {
     const walls = buildWalls();
     const dots = buildDots(walls);
+    const diff = DIFFICULTIES[difficultyRef.current];
     const mouse = makeEntity(MOUSE_START.r, MOUSE_START.c, MOUSE_SPEED);
-    const cat = makeEntity(CAT_START.r, CAT_START.c, CAT_SPEED);
+    const cat = makeEntity(CAT_START.r, CAT_START.c, MOUSE_SPEED * diff.catSpeedMult);
     dots[mouse.cell.r][mouse.cell.c] = false;
     const totalDots = countDots(dots);
 
     stateRef.current = { walls, dots, mouse, cat };
     scoreRef.current = 0;
     totalRef.current = totalDots;
+    elapsedRef.current = 0;
     setScore(0);
     setTotal(totalDots);
     draw();
@@ -48,13 +71,26 @@ export function usePantryChase(canvasRef) {
     runningRef.current = false;
     setPhase(won ? 'won' : 'lost');
     setBest((b) => Math.max(b, scoreRef.current));
+
+    const entry = {
+      name: usernameRef.current.trim() || 'anonymous',
+      score: scoreRef.current,
+      total: totalRef.current,
+      timeMs: Math.round(elapsedRef.current),
+      difficulty: difficultyRef.current,
+      completed: won,
+      date: Date.now(),
+    };
+    setLeaderboard(addLeaderboardEntry(entry));
   }, []);
 
   const loop = useCallback(
     (now) => {
       if (!runningRef.current) return;
-      const dt = Math.min(now - lastTimeRef.current, 40);
+      const rawDt = Math.min(now - lastTimeRef.current, 40);
       lastTimeRef.current = now;
+      const dt = rawDt * speedRef.current;
+      elapsedRef.current += dt;
       const { walls, dots, mouse, cat } = stateRef.current;
 
       updateEntity(walls, mouse, dt);
@@ -69,7 +105,8 @@ export function usePantryChase(canvasRef) {
         }
       }
 
-      cat.pendingDir = decideCatDir(walls, cat, mouse);
+      const diff = DIFFICULTIES[difficultyRef.current];
+      updateCatDecision(walls, cat, mouse, diff.randomness, diff.lookahead);
       updateEntity(walls, cat, dt);
 
       if (entitiesCollided(mouse, cat)) {
@@ -117,5 +154,39 @@ export function usePantryChase(canvasRef) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [start]);
 
-  return { phase, score, total, best, start };
+  const changeDifficulty = useCallback(
+    (key) => {
+      if (!DIFFICULTIES[key] || runningRef.current) return;
+      difficultyRef.current = key;
+      setDifficulty(key);
+      resetGame();
+    },
+    [resetGame],
+  );
+
+  const changeSpeed = useCallback((value) => {
+    speedRef.current = value;
+    setSpeed(value);
+  }, []);
+
+  const changeUsername = useCallback((name) => {
+    usernameRef.current = name;
+    setUsername(name);
+    saveUsername(name);
+  }, []);
+
+  return {
+    phase,
+    score,
+    total,
+    best,
+    start,
+    difficulty,
+    changeDifficulty,
+    speed,
+    changeSpeed,
+    username,
+    changeUsername,
+    leaderboard,
+  };
 }
