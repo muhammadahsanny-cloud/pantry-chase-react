@@ -218,6 +218,29 @@ export function entitiesCollided(mouse, cat) {
   return dist < CELL * 0.55;
 }
 
+const DOG_STUN_MS = 2000;
+const DOG_COOLDOWN_MS = 4000;
+
+// The backyard's guard dog only bullies the cat, never the mouse (they're
+// friends) - when the cat wanders into the dog's zone it freezes in place
+// for a couple of seconds, then a cooldown stops it from getting stun-locked
+// there forever if the chase keeps looping it back through.
+export function updateDogEncounter(cat, dogPos, elapsedMs) {
+  const dist = Math.hypot(cat.pos.x - dogPos.x, cat.pos.y - dogPos.y);
+  const inZone = dist < CELL * 1.3;
+  const stunUntil = cat.dogStunUntil || 0;
+  const cooldownUntil = cat.dogCooldownUntil || 0;
+  const stunned = elapsedMs < stunUntil;
+
+  if (inZone && !stunned && elapsedMs >= cooldownUntil) {
+    cat.dogStunUntil = elapsedMs + DOG_STUN_MS;
+    cat.dogCooldownUntil = elapsedMs + DOG_STUN_MS + DOG_COOLDOWN_MS;
+    return { stunned: true };
+  }
+
+  return { stunned };
+}
+
 const KEY_DIRS = {
   ArrowUp: [-1, 0],
   ArrowDown: [1, 0],

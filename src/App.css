@@ -122,6 +122,51 @@ h1 span {
   border-color: var(--crumb);
 }
 
+.map-select {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.map-card {
+  font-family: 'IBM Plex Mono', monospace;
+  background: #2c4430;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: var(--cream-dim);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 120px;
+}
+
+.map-card:hover {
+  border-color: rgba(216, 162, 58, 0.4);
+}
+
+.map-card.active {
+  border-color: var(--crumb);
+  background: #35502f;
+}
+
+.map-card-label {
+  font-family: 'Baloo 2', sans-serif;
+  color: var(--cream);
+  font-size: 15px;
+}
+
+.map-card-blurb {
+  font-size: 11px;
+}
+
+.wizard-nav {
+  display: flex;
+  gap: 10px;
+}
+
 .frame {
   background: var(--frame);
   padding: 14px;

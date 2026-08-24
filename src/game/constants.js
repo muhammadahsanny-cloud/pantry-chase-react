@@ -16,8 +16,6 @@ export const COLORS = {
 };
 
 export const MOUSE_SPEED = 0.115;
-export const MOUSE_START = { r: 13, c: 1 };
-export const CAT_START = { r: 1, c: 15 };
 
 // The cat's speed is always a fraction of MOUSE_SPEED (catSpeedMult maxes
 // out at 1.0 on hard) so it can never simply outrun the mouse - difficulty

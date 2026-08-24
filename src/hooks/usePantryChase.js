@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { buildWalls, buildDots, countDots } from '../game/maze';
+import { buildDots, countDots } from '../game/maze';
+import { MAP_DEFS, DEFAULT_MAP } from '../game/maps';
 import {
   makeEntity,
   updateEntity,
   updateCatDecision,
+  updateDogEncounter,
   entitiesCollided,
+  cellCenter,
   dirForKey,
 } from '../game/engine';
 import { drawScene } from '../game/render';
-import {
-  MOUSE_SPEED,
-  MOUSE_START,
-  CAT_START,
-  DIFFICULTIES,
-  DEFAULT_DIFFICULTY,
-  DEFAULT_SPEED,
-} from '../game/constants';
+import { MOUSE_SPEED, DIFFICULTIES, DEFAULT_DIFFICULTY, DEFAULT_SPEED } from '../game/constants';
 import {
   loadUsername,
   saveUsername,
@@ -28,6 +24,7 @@ export function usePantryChase(canvasRef) {
   const [score, setScore] = useState(0);
   const [total, setTotal] = useState(0);
   const [best, setBest] = useState(0);
+  const [map, setMap] = useState(DEFAULT_MAP);
   const [difficulty, setDifficulty] = useState(DEFAULT_DIFFICULTY);
   const [speed, setSpeed] = useState(DEFAULT_SPEED);
   const [username, setUsername] = useState(() => loadUsername());
@@ -41,6 +38,7 @@ export function usePantryChase(canvasRef) {
   const runningRef = useRef(false);
   const speedRef = useRef(DEFAULT_SPEED);
   const difficultyRef = useRef(DEFAULT_DIFFICULTY);
+  const mapRef = useRef(DEFAULT_MAP);
   const usernameRef = useRef(username);
   const elapsedRef = useRef(0);
 
@@ -50,15 +48,17 @@ export function usePantryChase(canvasRef) {
   }, [canvasRef]);
 
   const resetGame = useCallback(() => {
-    const walls = buildWalls();
+    const mapDef = MAP_DEFS[mapRef.current];
+    const walls = mapDef.buildWalls();
     const dots = buildDots(walls);
     const diff = DIFFICULTIES[difficultyRef.current];
-    const mouse = makeEntity(MOUSE_START.r, MOUSE_START.c, MOUSE_SPEED);
-    const cat = makeEntity(CAT_START.r, CAT_START.c, MOUSE_SPEED * diff.catSpeedMult);
+    const mouse = makeEntity(mapDef.mouseStart.r, mapDef.mouseStart.c, MOUSE_SPEED);
+    const cat = makeEntity(mapDef.catStart.r, mapDef.catStart.c, MOUSE_SPEED * diff.catSpeedMult);
     dots[mouse.cell.r][mouse.cell.c] = false;
     const totalDots = countDots(dots);
+    const dog = mapDef.dogCell ? { pos: cellCenter(mapDef.dogCell.r, mapDef.dogCell.c) } : null;
 
-    stateRef.current = { walls, dots, mouse, cat };
+    stateRef.current = { walls, dots, mouse, cat, map: mapDef, dog, dogBullying: false };
     scoreRef.current = 0;
     totalRef.current = totalDots;
     elapsedRef.current = 0;
@@ -78,6 +78,7 @@ export function usePantryChase(canvasRef) {
       total: totalRef.current,
       timeMs: Math.round(elapsedRef.current),
       difficulty: difficultyRef.current,
+      map: mapRef.current,
       completed: won,
       date: Date.now(),
     };
@@ -91,7 +92,7 @@ export function usePantryChase(canvasRef) {
       lastTimeRef.current = now;
       const dt = rawDt * speedRef.current;
       elapsedRef.current += dt;
-      const { walls, dots, mouse, cat } = stateRef.current;
+      const { walls, dots, mouse, cat, dog } = stateRef.current;
 
       updateEntity(walls, mouse, dt);
       if (dots[mouse.cell.r][mouse.cell.c]) {
@@ -105,9 +106,18 @@ export function usePantryChase(canvasRef) {
         }
       }
 
-      const diff = DIFFICULTIES[difficultyRef.current];
-      updateCatDecision(walls, cat, mouse, diff.randomness, diff.lookahead);
-      updateEntity(walls, cat, dt);
+      let catFrozen = false;
+      if (dog) {
+        const { stunned } = updateDogEncounter(cat, dog.pos, elapsedRef.current);
+        stateRef.current.dogBullying = stunned;
+        catFrozen = stunned;
+      }
+
+      if (!catFrozen) {
+        const diff = DIFFICULTIES[difficultyRef.current];
+        updateCatDecision(walls, cat, mouse, diff.randomness, diff.lookahead);
+        updateEntity(walls, cat, dt);
+      }
 
       if (entitiesCollided(mouse, cat)) {
         finish(false);
@@ -141,6 +151,12 @@ export function usePantryChase(canvasRef) {
 
   useEffect(() => {
     function handleKeyDown(e) {
+      const target = e.target;
+      // Without this check, typing "s"/"a"/"d"/arrow keys into the name
+      // field (or anything else focused) got hijacked as movement input and
+      // preventDefault()'d, silently eating those characters as you typed.
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+
       const dir = dirForKey(e.key);
       if (dir) {
         e.preventDefault();
@@ -153,6 +169,16 @@ export function usePantryChase(canvasRef) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [start]);
+
+  const changeMap = useCallback(
+    (key) => {
+      if (!MAP_DEFS[key] || runningRef.current) return;
+      mapRef.current = key;
+      setMap(key);
+      resetGame();
+    },
+    [resetGame],
+  );
 
   const changeDifficulty = useCallback(
     (key) => {
@@ -181,6 +207,8 @@ export function usePantryChase(canvasRef) {
     total,
     best,
     start,
+    map,
+    changeMap,
     difficulty,
     changeDifficulty,
     speed,

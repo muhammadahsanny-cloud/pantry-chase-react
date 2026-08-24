@@ -25,7 +25,7 @@ export default function Leaderboard({ leaderboard, onClose }) {
                   <li key={i}>
                     <span className="name">{e.name}</span>
                     <span className="meta">
-                      {e.score}/{e.total} · {e.difficulty}
+                      {e.score}/{e.total} · {e.difficulty} · {e.map ?? 'pantry'}
                     </span>
                   </li>
                 ))}
@@ -43,7 +43,7 @@ export default function Leaderboard({ leaderboard, onClose }) {
                   <li key={i}>
                     <span className="name">{e.name}</span>
                     <span className="meta">
-                      {formatTime(e.timeMs)} · {e.difficulty}
+                      {formatTime(e.timeMs)} · {e.difficulty} · {e.map ?? 'pantry'}
                     </span>
                   </li>
                 ))}

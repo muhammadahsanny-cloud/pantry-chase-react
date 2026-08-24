@@ -1,4 +1,6 @@
 import DifficultySelect from './DifficultySelect';
+import MapSelect from './MapSelect';
+import SpeedSlider from './SpeedSlider';
 
 const COPY = {
   idle: {
@@ -7,7 +9,7 @@ const COPY = {
     btn: 'start',
   },
   won: {
-    title: 'pantry cleared!',
+    title: 'cleared!',
     btn: 'play again',
   },
   lost: {
@@ -21,8 +23,15 @@ export default function Overlay({
   score,
   total,
   onStart,
+  step,
+  onNextStep,
+  onPrevStep,
+  map,
+  onChangeMap,
   difficulty,
   onChangeDifficulty,
+  speed,
+  onChangeSpeed,
   username,
   onChangeUsername,
 }) {
@@ -41,20 +50,51 @@ export default function Overlay({
       <h2>{copy.title}</h2>
       <p>{sub}</p>
 
-      <input
-        className="name-input"
-        type="text"
-        maxLength={16}
-        placeholder="your name"
-        value={username}
-        onChange={(e) => onChangeUsername(e.target.value)}
-      />
+      {step === 'map' && (
+        <>
+          <MapSelect map={map} onChange={onChangeMap} />
+          <button className="btn" onClick={onNextStep}>
+            next
+          </button>
+        </>
+      )}
 
-      <DifficultySelect difficulty={difficulty} onChange={onChangeDifficulty} />
+      {step === 'name' && (
+        <>
+          <input
+            className="name-input"
+            type="text"
+            maxLength={16}
+            placeholder="your name"
+            value={username}
+            onChange={(e) => onChangeUsername(e.target.value)}
+            autoFocus
+          />
+          <div className="wizard-nav">
+            <button type="button" className="pill" onClick={onPrevStep}>
+              back
+            </button>
+            <button className="btn" onClick={onNextStep}>
+              next
+            </button>
+          </div>
+        </>
+      )}
 
-      <button className="btn" onClick={onStart}>
-        {copy.btn}
-      </button>
+      {step === 'settings' && (
+        <>
+          <DifficultySelect difficulty={difficulty} onChange={onChangeDifficulty} />
+          <SpeedSlider speed={speed} onChange={onChangeSpeed} />
+          <div className="wizard-nav">
+            <button type="button" className="pill" onClick={onPrevStep}>
+              back
+            </button>
+            <button className="btn" onClick={onStart}>
+              {copy.btn}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
