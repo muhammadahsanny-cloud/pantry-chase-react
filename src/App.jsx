@@ -3,6 +3,7 @@ import GameCanvas from './components/GameCanvas';
 import Hud from './components/Hud';
 import Overlay from './components/Overlay';
 import Leaderboard from './components/Leaderboard';
+import Intro from './components/Intro';
 import { usePantryChase } from './hooks/usePantryChase';
 import './App.css';
 
@@ -10,6 +11,7 @@ const STEPS = ['map', 'name', 'settings'];
 
 export default function App() {
   const canvasRef = useRef(null);
+  const [showIntro, setShowIntro] = useState(true);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [step, setStep] = useState('map');
   const {
@@ -35,6 +37,10 @@ export default function App() {
 
   const goNext = () => setStep((s) => STEPS[Math.min(STEPS.indexOf(s) + 1, STEPS.length - 1)]);
   const goPrev = () => setStep((s) => STEPS[Math.max(STEPS.indexOf(s) - 1, 0)]);
+
+  if (showIntro) {
+    return <Intro onDone={() => setShowIntro(false)} />;
+  }
 
   return (
     <div className="wrap">
