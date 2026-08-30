@@ -287,10 +287,12 @@ canvas {
 }
 
 .hint kbd {
-  background: #2c4430;
+  background: var(--crumb);
+  border: 1px solid #a87418;
   border-radius: 4px;
   padding: 1px 6px;
-  color: var(--cream);
+  color: #2a1c05;
+  font-weight: 600;
   font-family: 'IBM Plex Mono', monospace;
 }
 

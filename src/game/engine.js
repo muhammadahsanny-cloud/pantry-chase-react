@@ -82,7 +82,7 @@ export function makeEntity(r, c, speed) {
     angle: 0,
     turning: false,
     turnT: 0,
-    turnDuration: 130,
+    turnDuration: 90,
     fromAngle: 0,
     toAngle: 0,
     speed,
@@ -93,7 +93,14 @@ export function makeEntity(r, c, speed) {
 export function updateEntity(walls, e, dt) {
   const center = cellCenter(e.cell.r, e.cell.c);
   const distToCenter = Math.hypot(e.pos.x - center.x, e.pos.y - center.y);
-  const NEAR = 3;
+  // Scale the turn-catching window with this frame's step size so a fast
+  // frame (high speed setting, or a lag spike) can't step clean over a
+  // fixed-size window and silently drop a direction change until the next
+  // cell. The 9px floor (vs. a cell's 15px half-width) is deliberately
+  // generous - a tiny window meant most keypresses had to wait for the
+  // entity to traverse most of the way to the next cell before a turn
+  // could even begin, which read as input lag.
+  const NEAR = Math.max(9, e.speed * dt * 0.6);
 
   if (e.turning) {
     e.turnT += dt / e.turnDuration;
@@ -124,8 +131,6 @@ export function updateEntity(walls, e, dt) {
     distToCenter <= NEAR &&
     canMoveTo(walls, e.cell.r + e.pendingDir.dy, e.cell.c + e.pendingDir.dx)
   ) {
-    e.pos = { x: center.x, y: center.y };
-
     const isReversal =
       (e.dir.dx !== 0 || e.dir.dy !== 0) &&
       e.dir.dx === -e.pendingDir.dx &&
@@ -134,13 +139,19 @@ export function updateEntity(walls, e, dt) {
     if (isReversal) {
       // A straight flip-around has no "corner" to arc through, so animating
       // it via the turn lerp made entities spin a full loop in place. Snap
-      // it instead.
+      // it instead - the reversal is discrete anyway, so snapping position
+      // here doesn't cost any responsiveness.
+      e.pos = { x: center.x, y: center.y };
       e.dir = { dx: e.pendingDir.dx, dy: e.pendingDir.dy };
       e.angle = angleOfDir(e.dir);
       e.cell = posToCell(e.pos);
       return;
     }
 
+    // Start the arc from wherever the entity actually is (which is already
+    // within NEAR of the corner) instead of teleporting it to the exact
+    // center first - that snap was making a turn wait until the entity was
+    // pixel-close to the corner before it could even begin.
     e.turning = true;
     e.turnT = 0;
     e.fromAngle = e.dir.dx === 0 && e.dir.dy === 0 ? angleOfDir(e.pendingDir) : angleOfDir(e.dir);
