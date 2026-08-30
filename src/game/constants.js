@@ -8,10 +8,10 @@ export const COLORS = {
   wall: '#2f4858',
   wallEdge: '#1f313d',
   crumb: '#d8a23a',
-  mouse: '#9aa0a6',
+  mouse: '#8c5e3c',
   mousePink: '#e8a6a6',
-  cat: '#d9803c',
-  catDark: '#a85f28',
+  cat: '#565b61',
+  catDark: '#33363a',
   catBelly: '#f3ead9',
 };
 
