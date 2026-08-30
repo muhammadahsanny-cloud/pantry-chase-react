@@ -12,6 +12,7 @@ import {
 } from '../game/engine';
 import { drawScene } from '../game/render';
 import { MOUSE_SPEED, DIFFICULTIES, DEFAULT_DIFFICULTY, DEFAULT_SPEED } from '../game/constants';
+import { playCrumbSound, playCatchSound, startBackgroundMusic, stopBackgroundMusic } from '../game/sound';
 import {
   loadUsername,
   saveUsername,
@@ -69,6 +70,8 @@ export function usePantryChase(canvasRef) {
 
   const finish = useCallback((won) => {
     runningRef.current = false;
+    stopBackgroundMusic();
+    if (!won) playCatchSound();
     setPhase(won ? 'won' : 'lost');
     setBest((b) => Math.max(b, scoreRef.current));
 
@@ -99,6 +102,7 @@ export function usePantryChase(canvasRef) {
         dots[mouse.cell.r][mouse.cell.c] = false;
         scoreRef.current += 1;
         setScore(scoreRef.current);
+        playCrumbSound();
         if (scoreRef.current >= totalRef.current) {
           finish(true);
           draw();
@@ -137,6 +141,7 @@ export function usePantryChase(canvasRef) {
     setPhase('playing');
     lastTimeRef.current = performance.now();
     rafRef.current = requestAnimationFrame(loop);
+    startBackgroundMusic();
   }, [resetGame, loop]);
 
   useEffect(() => {

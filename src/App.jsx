@@ -4,7 +4,9 @@ import Hud from './components/Hud';
 import Overlay from './components/Overlay';
 import Leaderboard from './components/Leaderboard';
 import Intro from './components/Intro';
+import MuteToggle from './components/MuteToggle';
 import { usePantryChase } from './hooks/usePantryChase';
+import { isSoundMuted, toggleSoundMuted } from './game/sound';
 import './App.css';
 
 const STEPS = ['map', 'name', 'settings'];
@@ -14,6 +16,8 @@ export default function App() {
   const [showIntro, setShowIntro] = useState(true);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [step, setStep] = useState('map');
+  const [muted, setMuted] = useState(() => isSoundMuted());
+  const handleToggleMute = () => setMuted(toggleSoundMuted());
   const {
     phase,
     score,
@@ -39,11 +43,17 @@ export default function App() {
   const goPrev = () => setStep((s) => STEPS[Math.max(STEPS.indexOf(s) - 1, 0)]);
 
   if (showIntro) {
-    return <Intro onDone={() => setShowIntro(false)} />;
+    return (
+      <>
+        <MuteToggle muted={muted} onToggle={handleToggleMute} />
+        <Intro onDone={() => setShowIntro(false)} muted={muted} />
+      </>
+    );
   }
 
   return (
     <div className="wrap">
+      <MuteToggle muted={muted} onToggle={handleToggleMute} />
       <h1>
         pantry<span>chase</span>
       </h1>
